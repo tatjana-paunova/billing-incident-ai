@@ -1,4 +1,6 @@
-"""Rule-based triage logic for fictional billing incidents (pure functions, no UI)."""
+"""Rule-based triage and input validation for fictional billing incidents."""
+
+import re
 
 CRITICAL_KEYWORDS = [
     "outage", "system-wide", "all customers", "billing stopped",
@@ -17,10 +19,55 @@ LOW_KEYWORDS = [
     "non-blocking", "typo"
 ]
 
+EMAIL_PATTERN = re.compile(r"\b[^\s@]+@[^\s@]+\.[^\s@]+\b")
+PHONE_PATTERN = re.compile(
+    r"(?<!\d)(?:\+\d{1,3}[\s.-]?\d{2,4}(?:[\s.-]\d{2,4}){1,3}|"
+    r"\d{2,4}[\s.-]\d{2,4}(?:[\s.-]\d{2,4}){1,2})(?!\d)"
+)
+LONG_DIGIT_PATTERN = re.compile(r"(?<!\d)(?:\d[\s-]?){11,}\d(?!\d)")
+
+
+def normalize_whitespace(text: str) -> str:
+    """Collapse runs of whitespace and trim the result."""
+    return " ".join(text.split())
+
 
 def normalize(text: str) -> str:
     """Lowercase and trim text for consistent keyword matching."""
-    return text.lower().strip()
+    return normalize_whitespace(text).lower()
+
+
+def detect_personal_data(text: str) -> list[str]:
+    """Return friendly warnings for likely personal or financial data."""
+    matches = []
+    if EMAIL_PATTERN.search(text):
+        matches.append("an email address")
+    if PHONE_PATTERN.search(text):
+        matches.append("a phone number")
+    if LONG_DIGIT_PATTERN.search(text):
+        matches.append("a long card or account number")
+    return matches
+
+
+def validate_incident(text: str) -> tuple[str, list[str]]:
+    """Return normalized text and validation messages for an incident description."""
+    normalized = normalize_whitespace(text)
+    errors = []
+
+    if len(normalized) < 10:
+        errors.append("Please provide at least 10 characters so the incident is specific enough to review.")
+    if len(normalized) > 2000:
+        errors.append("Please keep the incident description to 2,000 characters or fewer.")
+
+    personal_data = detect_personal_data(normalized)
+    if personal_data:
+        errors.append(
+            "Please remove likely personal or financial data ("
+            + ", ".join(personal_data)
+            + ") and use fictional, generic details only."
+        )
+
+    return normalized, errors
 
 
 def estimate_severity(text: str) -> tuple[str, list[str]]:

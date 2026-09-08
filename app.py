@@ -6,6 +6,7 @@ from triage import (
     possible_impact,
     possible_causes,
     next_steps,
+    validate_incident,
 )
 
 # ------------------------------------------------------------
@@ -32,11 +33,14 @@ incident = st.text_area(
 )
 
 if st.button("Analyze incident"):
-    if not incident.strip():
-        st.info("Please enter a fictional incident description.")
+    normalized_incident, validation_errors = validate_incident(incident)
+    if validation_errors:
+        for error in validation_errors:
+            st.warning(error)
+        st.info("Please enter fictional, generic information only. Do not include real customer, personal, or confidential data.")
     else:
-        severity, reasons = estimate_severity(incident)
-        summary = short_summary(incident, severity)
+        severity, reasons = estimate_severity(normalized_incident)
+        summary = short_summary(normalized_incident, severity)
 
         st.subheader("Draft Analysis")
         st.write(f"**Suggested Severity:** {severity}")
@@ -49,11 +53,11 @@ if st.button("Analyze incident"):
         st.write(summary)
 
         st.write("**Possible Business Impact**")
-        for i in possible_impact(incident):
+        for i in possible_impact(normalized_incident):
             st.write(f"- {i}")
 
         st.write("**Possible Causes**")
-        for c in possible_causes(incident):
+        for c in possible_causes(normalized_incident):
             st.write(f"- {c}")
 
         st.write("**Recommended Safe Investigation Steps**")
